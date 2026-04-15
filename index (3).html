@@ -1,0 +1,1144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apollo — Purchase Orders & Reimbursements</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-start:#4f46e5;--bg-mid:#7c3aed;--bg-end:#2563eb;
+      --card:#fff;--card-alt:#f8fafc;--text:#0f172a;--text-secondary:#475569;
+      --muted:#94a3b8;--line:#e2e8f0;--line-light:#f1f5f9;
+      --brand:#4f46e5;--brand-light:#eef2ff;--brand-dark:#4338ca;
+      --accent:#f59e0b;--accent-light:#fef3c7;
+      --cyan:#06b6d4;--cyan-light:#cffafe;
+      --ok:#10b981;--ok-light:#d1fae5;--ok-dark:#059669;
+      --no:#ef4444;--no-light:#fee2e2;--no-dark:#dc2626;
+      --shadow-lg:0 20px 60px rgba(0,0,0,.12);
+      --shadow-glow:0 0 80px rgba(99,102,241,.2);
+      --radius:18px;--radius-sm:12px;
+      --transition:.25s cubic-bezier(.4,0,.2,1);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:'Outfit',sans-serif;background:linear-gradient(135deg,var(--bg-start) 0%,var(--bg-mid) 40%,var(--bg-end) 100%);color:white;min-height:100vh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden}
+    body::before,body::after{content:'';position:fixed;border-radius:50%;pointer-events:none;z-index:0}
+    body::before{width:600px;height:600px;top:-10%;right:-10%;background:radial-gradient(circle,rgba(236,72,153,.2) 0%,transparent 70%);animation:float1 16s ease-in-out infinite alternate}
+    body::after{width:500px;height:500px;bottom:-10%;left:-10%;background:radial-gradient(circle,rgba(6,182,212,.2) 0%,transparent 70%);animation:float2 20s ease-in-out infinite alternate}
+    @keyframes float1{0%{transform:translate(0,0) scale(1)}100%{transform:translate(-60px,40px) scale(1.1)}}
+    @keyframes float2{0%{transform:translate(0,0) scale(1)}100%{transform:translate(50px,-30px) scale(1.15)}}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+    @keyframes modalIn{from{opacity:0;transform:scale(.95) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+
+    /* ── TOPBAR ── */
+    .topbar{width:100%;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;background:rgba(255,255,255,.1);border-bottom:1px solid rgba(255,255,255,.12);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+    .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:17px;letter-spacing:-.3px;color:#fff}
+    .logo-icon{width:38px;height:38px;background:white;color:var(--brand);border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:900;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+    .nav-pills{display:flex;gap:4px;background:rgba(255,255,255,.12);border-radius:14px;padding:4px}
+    .nav-pill{border:none;background:transparent;color:rgba(255,255,255,.65);font-family:'Outfit',sans-serif;font-size:13px;font-weight:600;padding:9px 18px;border-radius:10px;cursor:pointer;transition:var(--transition);white-space:nowrap}
+    .nav-pill.active{background:white;color:var(--brand);box-shadow:0 2px 12px rgba(0,0,0,.1)}
+    .nav-pill:not(.active):hover{color:white;background:rgba(255,255,255,.12)}
+    .topbar-right{display:flex;align-items:center;gap:12px}
+    .user-badge{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.15);padding:6px 14px 6px 10px;border-radius:10px;font-size:13px;font-weight:600}
+    .user-badge::before{content:'';width:8px;height:8px;background:var(--ok);border-radius:50%;animation:pulse 2s infinite}
+    .logout-btn{border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:white;font-family:'Outfit',sans-serif;font-size:12px;font-weight:700;padding:7px 14px;border-radius:9px;cursor:pointer;transition:var(--transition)}
+    .logout-btn:hover{background:rgba(255,255,255,.2)}
+
+    .content-area{width:100%;flex:1;display:flex;justify-content:center;padding:32px 20px 48px;position:relative;z-index:5}
+    .screen{display:none;width:100%;justify-content:center}
+    .screen.active{display:flex}
+
+    /* ── AUTH CARD ── */
+    .auth-wrap{display:flex;align-items:center;justify-content:center;min-height:calc(100vh - 100px);width:100%;padding:20px}
+    .auth-card{width:min(440px,100%);background:var(--card);color:var(--text);padding:40px 36px;border-radius:var(--radius);box-shadow:var(--shadow-lg),var(--shadow-glow);position:relative;overflow:hidden;animation:fadeUp .5s ease-out both}
+    .auth-card::before{content:'';position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#ec4899,#f59e0b,#06b6d4,#4f46e5)}
+    .auth-header{text-align:center;margin-bottom:28px}
+    .auth-logo{width:64px;height:64px;margin:0 auto 16px;background:linear-gradient(135deg,var(--brand),var(--bg-mid));border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:white;box-shadow:0 8px 24px rgba(79,70,229,.3)}
+    .auth-title{font-size:24px;font-weight:900;letter-spacing:-.5px}
+    .auth-subtitle{color:var(--text-secondary);font-size:14px;margin-top:4px}
+    .auth-toggle{margin-top:20px;text-align:center;font-size:14px;color:var(--text-secondary)}
+    .auth-toggle a{color:var(--brand);font-weight:700;cursor:pointer;text-decoration:none}
+    .auth-toggle a:hover{text-decoration:underline}
+    .auth-error{display:none;margin-bottom:16px;padding:12px 14px;background:var(--no-light);border:2px solid #fca5a5;border-radius:var(--radius-sm);font-weight:700;font-size:13px;color:var(--no-dark)}
+    .auth-success{display:none;margin-bottom:16px;padding:12px 14px;background:var(--ok-light);border:2px solid #6ee7b7;border-radius:var(--radius-sm);font-weight:700;font-size:13px;color:var(--ok-dark)}
+
+    /* ── FORM ELEMENTS ── */
+    .form-card{background:var(--card);color:var(--text);padding:36px 32px;border-radius:var(--radius);box-shadow:var(--shadow-lg),var(--shadow-glow);position:relative;overflow:hidden}
+    .form-card::before{content:'';position:absolute;top:0;left:0;right:0;height:5px;background:linear-gradient(90deg,#ec4899,#f59e0b,#06b6d4,#4f46e5)}
+    .form-container{width:min(580px,100%);animation:fadeUp .5s ease-out both}
+    .form-header{text-align:center;margin-bottom:28px}
+    .form-header-icon{width:56px;height:56px;margin:0 auto 14px;background:linear-gradient(135deg,var(--brand-light),var(--cyan-light));border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:26px}
+    .form-title{font-size:26px;font-weight:900;letter-spacing:-.5px;color:var(--text)}
+    .form-subtitle{color:var(--text-secondary);font-size:14px;margin-top:4px;line-height:1.5}
+    .form-group{margin-bottom:18px}
+    .form-group label{display:block;font-weight:700;font-size:12px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+    .form-group input,.form-group textarea,.form-group select{width:100%;padding:12px 14px;border:2px solid var(--line);border-radius:var(--radius-sm);font-family:'Outfit',sans-serif;font-size:14px;font-weight:500;color:var(--text);outline:none;transition:var(--transition);background:white;appearance:none}
+    .form-group select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:38px;cursor:pointer}
+    .form-group input:focus,.form-group textarea:focus,.form-group select:focus{border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-light)}
+    .form-group input[readonly]{background:var(--line-light);color:var(--muted);cursor:not-allowed}
+    .form-group textarea{min-height:80px;resize:vertical;line-height:1.5}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .form-hint{font-size:11px;color:var(--muted);margin-top:4px;font-weight:500}
+
+    .btn-primary{appearance:none;border:0;width:100%;padding:15px 20px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;font-family:'Outfit',sans-serif;font-size:15px;font-weight:700;border-radius:14px;cursor:pointer;transition:var(--transition);box-shadow:0 6px 20px rgba(79,70,229,.35);margin-top:10px}
+    .btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(79,70,229,.45)}
+    .btn-primary:active{transform:translateY(0)}
+    .btn-primary:disabled{opacity:.6;cursor:not-allowed;transform:none}
+
+    /* ── UPLOAD ── */
+    .upload-zone{border:2px dashed var(--line);border-radius:var(--radius);padding:32px 16px;text-align:center;cursor:pointer;transition:var(--transition);margin-bottom:12px}
+    .upload-zone:hover,.upload-zone.dragover{border-color:var(--brand);background:var(--brand-light)}
+    .upload-zone input{display:none}
+    .upload-icon{width:52px;height:52px;margin:0 auto 10px;background:linear-gradient(135deg,var(--brand-light),var(--cyan-light));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px}
+    .upload-zone p{font-size:14px;color:var(--text-secondary)}
+    .upload-zone p strong{color:var(--brand)}
+    .preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;margin-bottom:14px}
+    .preview-card{position:relative;border-radius:var(--radius-sm);overflow:hidden;border:2px solid var(--line);aspect-ratio:1;animation:fadeUp .3s ease}
+    .preview-card img{width:100%;height:100%;object-fit:cover}
+    .preview-remove{position:absolute;top:5px;right:5px;width:22px;height:22px;background:rgba(0,0,0,.55);color:#fff;border:none;border-radius:50%;font-size:12px;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s}
+    .preview-card:hover .preview-remove{opacity:1}
+
+    /* ── DASHBOARD ── */
+    .dash{width:min(1200px,100%);animation:fadeUp .5s ease-out both}
+    .dash-card{background:var(--card);color:var(--text);border-radius:var(--radius);box-shadow:var(--shadow-lg),var(--shadow-glow);overflow:hidden}
+    .dash-header{padding:24px 28px 20px;border-bottom:2px solid var(--line-light);display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}
+    .dash-title{font-size:22px;font-weight:900;letter-spacing:-.4px;color:var(--text)}
+    .dash-subtitle{color:var(--text-secondary);font-size:13px;margin-top:2px}
+    .dash-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .search-box{border:2px solid var(--line);background:white;border-radius:12px;padding:10px 14px 10px 38px;min-width:240px;outline:none;font-family:'Outfit',sans-serif;font-size:13px;font-weight:500;color:var(--text);transition:var(--transition);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2394a3b8' viewBox='0 0 24 24'%3E%3Cpath d='M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z' stroke='%2394a3b8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:12px center}
+    .search-box:focus{border-color:var(--brand);box-shadow:0 0 0 4px var(--brand-light)}
+    .ctrl-select{font-family:'Outfit',sans-serif;font-size:13px;font-weight:600;padding:10px 14px;border:2px solid var(--line);border-radius:12px;cursor:pointer;color:var(--text-secondary);outline:none;background:white;transition:var(--transition)}
+    .ctrl-select:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-light)}
+    .btn-icon{border:2px solid var(--line);background:white;color:var(--text-secondary);font-family:'Outfit',sans-serif;font-size:13px;font-weight:600;padding:10px 16px;border-radius:12px;cursor:pointer;transition:var(--transition);display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+    .btn-icon:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-light)}
+
+    /* ── TABLE ── */
+    .table-container{overflow-x:auto}
+    table{width:100%;border-collapse:collapse;min-width:800px}
+    thead th{position:sticky;top:0;z-index:2;background:linear-gradient(135deg,#4f46e5,#6366f1);color:white;text-align:left;font-size:11px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:14px 16px;white-space:nowrap;cursor:default;user-select:none}
+    tbody td{border-top:1px solid var(--line-light);padding:14px 16px;vertical-align:middle;font-size:14px;color:var(--text);font-weight:500}
+    tbody tr{transition:background .15s}
+    tbody tr:hover{background:var(--brand-light)}
+    tbody tr:nth-child(even){background:var(--card-alt)}
+    tbody tr:nth-child(even):hover{background:var(--brand-light)}
+    .mono{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:13px;color:var(--brand)}
+    .cell-secondary{color:var(--text-secondary);font-size:12px;font-weight:500}
+    .badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.3px;text-transform:uppercase}
+    .badge.pending{background:var(--accent-light);color:#92400e}
+    .badge.approved{background:var(--ok-light);color:var(--ok-dark)}
+    .badge.denied{background:var(--no-light);color:var(--no-dark)}
+    .badge.po-type{background:#eef2ff;color:#4f46e5}
+    .badge.reimb-type{background:var(--cyan-light);color:#0e7490}
+    .row-actions{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap}
+    .btn-sm{border:none;border-radius:10px;padding:8px 14px;cursor:pointer;font-family:'Outfit',sans-serif;font-weight:700;font-size:12px;display:inline-flex;align-items:center;gap:5px;color:white;transition:var(--transition)}
+    .btn-sm:hover{transform:translateY(-1px)}
+    .btn-sm:active{transform:translateY(0)}
+    .btn-ok{background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 3px 10px rgba(16,185,129,.25)}
+    .btn-no{background:linear-gradient(135deg,#ef4444,#dc2626);box-shadow:0 3px 10px rgba(239,68,68,.25)}
+    .btn-view{background:linear-gradient(135deg,#6366f1,#4f46e5);box-shadow:0 3px 10px rgba(99,102,241,.25)}
+    .empty-state{text-align:center;padding:48px 20px;color:var(--muted);font-weight:600;font-size:15px}
+    .empty-state .empty-icon{font-size:40px;margin-bottom:12px;opacity:.5}
+
+    /* ── MODAL ── */
+    .modal-backdrop{display:none;position:fixed;inset:0;background:rgba(79,70,229,.3);backdrop-filter:blur(12px);align-items:center;justify-content:center;padding:20px;z-index:100}
+    .modal{width:min(680px,96vw);background:white;color:var(--text);border-radius:22px;box-shadow:0 25px 80px rgba(0,0,0,.2);overflow:hidden;animation:modalIn .3s ease-out;max-height:90vh;overflow-y:auto}
+    .modal-header{padding:18px 24px;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:white;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:2}
+    .modal-title{font-weight:800;font-size:17px;letter-spacing:-.3px}
+    .modal-close{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.12);color:white;font-family:'Outfit',sans-serif;padding:7px 14px;border-radius:9px;cursor:pointer;font-weight:700;font-size:13px;transition:var(--transition)}
+    .modal-close:hover{background:rgba(255,255,255,.22)}
+    .modal-body{padding:20px 24px 8px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .field{border:2px solid var(--line-light);border-radius:14px;padding:12px 14px;background:var(--card-alt);transition:var(--transition)}
+    .field:hover{border-color:var(--brand-light);background:white;box-shadow:0 2px 8px rgba(99,102,241,.08)}
+    .field .k{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:5px}
+    .field .v{font-size:14px;font-weight:700;color:var(--text);word-break:break-word;line-height:1.4}
+    .field.full{grid-column:1/-1}
+    .modal-footer{padding:16px 24px 20px;display:flex;gap:10px;justify-content:flex-end}
+    .modal-footer .btn-sm{padding:10px 18px;font-size:13px;border-radius:12px}
+    .modal-images{padding:8px 24px 4px}
+    .modal-images-label{font-size:10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px}
+    .modal-images-grid{display:flex;gap:8px;flex-wrap:wrap}
+    .modal-images-grid img{width:100px;height:100px;object-fit:cover;border-radius:10px;border:2px solid var(--line);cursor:pointer;transition:var(--transition)}
+    .modal-images-grid img:hover{border-color:var(--brand);transform:scale(1.05)}
+
+    /* ── REPORTS ── */
+    .report-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:20px 28px;border-bottom:2px solid var(--line-light)}
+    .filter-group{display:flex;flex-direction:column;gap:4px}
+    .filter-group label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+    .filter-group input,.filter-group select{font-family:'Outfit',sans-serif;font-size:13px;font-weight:500;padding:9px 12px;border:2px solid var(--line);border-radius:10px;color:var(--text);outline:none;transition:var(--transition);background:white}
+    .filter-group input:focus,.filter-group select:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-light)}
+
+    /* ── TOAST ── */
+    .toast{position:fixed;bottom:2rem;right:2rem;padding:14px 20px;border-radius:var(--radius-sm);font-weight:700;font-size:14px;box-shadow:var(--shadow-lg);transform:translateY(120%);opacity:0;transition:transform .4s cubic-bezier(.34,1.56,.64,1),opacity .3s;z-index:200;color:white}
+    .toast.show{transform:translateY(0);opacity:1}
+    .toast.success{background:linear-gradient(135deg,#10b981,#059669)}
+    .toast.error{background:linear-gradient(135deg,#ef4444,#dc2626)}
+
+    .spinner{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.3);border-top-color:white;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
+
+    .pw-toggle{position:relative}
+    .pw-toggle input{padding-right:44px}
+    .pw-eye{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--muted);font-size:16px;padding:4px;transition:color .2s}
+    .pw-eye:hover{color:var(--brand)}
+
+    @media(max-width:720px){
+      .modal-body{grid-template-columns:1fr}
+      .search-box{min-width:100%}
+      .form-row{grid-template-columns:1fr}
+      .dash-header{padding:18px 20px 16px}
+      .topbar{padding:12px 16px}
+      .form-card{padding:28px 20px}
+      .auth-card{padding:32px 24px}
+      .nav-pills{gap:2px}
+      .nav-pill{padding:8px 12px;font-size:12px}
+      .report-filters{padding:16px 20px}
+      .topbar-right{gap:6px}
+      .user-badge{display:none}
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════
+     AUTH SCREENS (shown when logged out)
+     ═══════════════════════════════════ -->
+<div id="auth-area">
+
+  <!-- LOGIN -->
+  <div id="auth-login" class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">A</div>
+        <div class="auth-title">Welcome to Apollo</div>
+        <div class="auth-subtitle">Sign in to manage purchase orders & reimbursements</div>
+      </div>
+      <div id="login-error" class="auth-error"></div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="login-email" placeholder="you@company.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <div class="pw-toggle">
+          <input type="password" id="login-pw" placeholder="Enter your password">
+          <button type="button" class="pw-eye" onclick="togglePw('login-pw',this)">👁</button>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="doLogin()">Sign In</button>
+      <div class="auth-toggle">
+        <a onclick="showAuth('forgot')">Forgot password?</a>
+      </div>
+      <div class="auth-toggle" style="margin-top:10px">
+        Don't have an account? <a onclick="showAuth('register')">Create one</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- REGISTER -->
+  <div id="auth-register" class="auth-wrap" style="display:none">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">A</div>
+        <div class="auth-title">Create Account</div>
+        <div class="auth-subtitle">Sign up to get started with Apollo</div>
+      </div>
+      <div id="reg-error" class="auth-error"></div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>First Name</label>
+          <input type="text" id="reg-first" placeholder="Jane">
+        </div>
+        <div class="form-group">
+          <label>Last Name</label>
+          <input type="text" id="reg-last" placeholder="Smith">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Email</label>
+        <input type="email" id="reg-email" placeholder="you@company.com">
+      </div>
+      <div class="form-group">
+        <label>Password</label>
+        <div class="pw-toggle">
+          <input type="password" id="reg-pw" placeholder="At least 6 characters">
+          <button type="button" class="pw-eye" onclick="togglePw('reg-pw',this)">👁</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Confirm Password</label>
+        <div class="pw-toggle">
+          <input type="password" id="reg-pw2" placeholder="Re-enter password">
+          <button type="button" class="pw-eye" onclick="togglePw('reg-pw2',this)">👁</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Security Question</label>
+        <select id="reg-sq">
+          <option value="" disabled selected>Choose a question</option>
+          <option>What city were you born in?</option>
+          <option>What is your pet's name?</option>
+          <option>What was your first car?</option>
+          <option>What is your mother's maiden name?</option>
+          <option>What elementary school did you attend?</option>
+        </select>
+        <div class="form-hint">Used to reset your password if you forget it</div>
+      </div>
+      <div class="form-group">
+        <label>Security Answer</label>
+        <input type="text" id="reg-sa" placeholder="Your answer">
+      </div>
+      <button class="btn-primary" onclick="doRegister()">Create Account</button>
+      <div class="auth-toggle">
+        Already have an account? <a onclick="showAuth('login')">Sign in</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORGOT PASSWORD -->
+  <div id="auth-forgot" class="auth-wrap" style="display:none">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="auth-logo">🔑</div>
+        <div class="auth-title">Reset Password</div>
+        <div class="auth-subtitle">Answer your security question to set a new password</div>
+      </div>
+      <div id="forgot-error" class="auth-error"></div>
+      <div id="forgot-success" class="auth-success"></div>
+
+      <!-- Step 1: enter email -->
+      <div id="forgot-step1">
+        <div class="form-group">
+          <label>Email Address</label>
+          <input type="email" id="forgot-email" placeholder="you@company.com">
+        </div>
+        <button class="btn-primary" onclick="forgotStep1()">Next</button>
+      </div>
+
+      <!-- Step 2: answer security question -->
+      <div id="forgot-step2" style="display:none">
+        <div class="form-group">
+          <label>Security Question</label>
+          <input type="text" id="forgot-question" readonly>
+        </div>
+        <div class="form-group">
+          <label>Your Answer</label>
+          <input type="text" id="forgot-answer" placeholder="Answer">
+        </div>
+        <div class="form-group">
+          <label>New Password</label>
+          <div class="pw-toggle">
+            <input type="password" id="forgot-newpw" placeholder="At least 6 characters">
+            <button type="button" class="pw-eye" onclick="togglePw('forgot-newpw',this)">👁</button>
+          </div>
+        </div>
+        <button class="btn-primary" onclick="forgotStep2()">Reset Password</button>
+      </div>
+
+      <div class="auth-toggle" style="margin-top:16px">
+        <a onclick="showAuth('login')">← Back to sign in</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════
+     MAIN APP (shown when logged in)
+     ═══════════════════════════════════ -->
+<div id="app-area" style="display:none;width:100%;display:none;flex-direction:column;align-items:center">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="logo">
+      <div class="logo-icon">A</div>
+      Apollo
+    </div>
+    <div class="nav-pills">
+      <button class="nav-pill active" data-screen="po">New PO</button>
+      <button class="nav-pill" data-screen="reimburse">Reimbursement</button>
+      <button class="nav-pill" data-screen="dashboard">Dashboard</button>
+      <button class="nav-pill" data-screen="reports">Reports</button>
+    </div>
+    <div class="topbar-right">
+      <div class="user-badge" id="userBadge"></div>
+      <button class="logout-btn" onclick="doLogout()">Sign Out</button>
+    </div>
+  </div>
+
+  <div class="content-area">
+
+    <!-- ═══ PO FORM ═══ -->
+    <div class="screen active" id="screen-po">
+      <div class="form-container">
+        <div class="form-card">
+          <div class="form-header">
+            <div class="form-header-icon">📋</div>
+            <div class="form-title">New Purchase Order</div>
+            <div class="form-subtitle">Fill in the details below. Your PO number will be generated automatically.</div>
+          </div>
+          <form id="poForm" onsubmit="return false">
+            <div class="form-group">
+              <label>Employee Name</label>
+              <input type="text" id="po-employee" name="employee" readonly>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Vendor</label>
+                <input type="text" name="vendor" required placeholder="Vendor name">
+              </div>
+              <div class="form-group">
+                <label>Account #</label>
+                <input type="text" name="glcode" required placeholder="GL / Account code">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Description</label>
+              <textarea name="description" required placeholder="What is this purchase for?"></textarea>
+            </div>
+            <div class="form-group">
+              <label>Total Price ($)</label>
+              <input type="number" step="0.01" name="totalPrice" required placeholder="0.00">
+            </div>
+            <div class="form-group">
+              <label>Approver</label>
+              <select name="approver" id="po-approver" required>
+                <option value="" disabled selected>Select an approver</option>
+              </select>
+              <div class="form-hint">Select a registered user to approve this PO</div>
+            </div>
+            <div class="form-group">
+              <label>Your Email</label>
+              <input type="email" id="po-email" name="requestorEmail" readonly>
+            </div>
+            <button type="button" class="btn-primary" onclick="submitPO()">Submit Purchase Order</button>
+          </form>
+          <div id="po-confirmation" style="display:none;margin-top:16px;padding:14px 16px;background:var(--ok-light);border:2px solid #6ee7b7;border-radius:var(--radius-sm);font-weight:700;font-size:14px;color:var(--ok-dark)"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ REIMBURSEMENT ═══ -->
+    <div class="screen" id="screen-reimburse">
+      <div class="form-container">
+        <div class="form-card">
+          <div class="form-header">
+            <div class="form-header-icon">🧾</div>
+            <div class="form-title">Reimbursement Request</div>
+            <div class="form-subtitle">Upload receipt images and enter the expense details below.</div>
+          </div>
+          <form id="reimbForm" onsubmit="return false">
+            <div class="form-row">
+              <div class="form-group">
+                <label>Your Name</label>
+                <input type="text" id="rb-name" name="rName" readonly>
+              </div>
+              <div class="form-group">
+                <label>Your Email</label>
+                <input type="email" id="rb-email" name="rEmail" readonly>
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-group">
+                <label>Expense Date</label>
+                <input type="date" name="rDate" required>
+              </div>
+              <div class="form-group">
+                <label>Amount ($)</label>
+                <input type="number" step="0.01" name="rAmount" required placeholder="0.00">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Category</label>
+              <select name="rCategory" required>
+                <option value="" disabled selected>Select category</option>
+                <option>Travel</option>
+                <option>Meals & Entertainment</option>
+                <option>Office Supplies</option>
+                <option>Software / Subscriptions</option>
+                <option>Equipment</option>
+                <option>Other</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Description</label>
+              <textarea name="rDescription" required placeholder="Describe the expense..."></textarea>
+            </div>
+            <div class="form-group">
+              <label>Receipt Images</label>
+              <div class="upload-zone" id="uploadZone">
+                <input type="file" id="fileInput" multiple accept="image/*">
+                <div class="upload-icon">📸</div>
+                <p><strong>Click to upload</strong> or drag and drop<br>PNG, JPG up to 10 MB each</p>
+              </div>
+              <div class="preview-grid" id="previewGrid"></div>
+            </div>
+            <button type="button" class="btn-primary" onclick="submitReimbursement()">Submit Reimbursement</button>
+          </form>
+          <div id="reimb-confirmation" style="display:none;margin-top:16px;padding:14px 16px;background:var(--ok-light);border:2px solid #6ee7b7;border-radius:var(--radius-sm);font-weight:700;font-size:14px;color:var(--ok-dark)"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ DASHBOARD ═══ -->
+    <div class="screen" id="screen-dashboard">
+      <div class="dash">
+        <div class="dash-card">
+          <div class="dash-header">
+            <div>
+              <div class="dash-title">All Submissions</div>
+              <div class="dash-subtitle">Purchase orders and reimbursement requests</div>
+            </div>
+            <div class="dash-controls">
+              <input id="dashSearch" class="search-box" placeholder="Search PO, vendor, employee…" oninput="renderDashboard()">
+              <select id="dashFilter" class="ctrl-select" onchange="renderDashboard()">
+                <option value="all">All Types</option>
+                <option value="po">Purchase Orders</option>
+                <option value="reimbursement">Reimbursements</option>
+              </select>
+              <select id="dashStatus" class="ctrl-select" onchange="renderDashboard()">
+                <option value="all">All Status</option>
+                <option value="Pending">Pending</option>
+                <option value="Approved">Approved</option>
+                <option value="Denied">Denied</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-container"><table id="dashTable"></table></div>
+          <div id="dashEmpty"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ REPORTS ═══ -->
+    <div class="screen" id="screen-reports">
+      <div class="dash">
+        <div class="dash-card">
+          <div class="dash-header">
+            <div>
+              <div class="dash-title">Reports & Export</div>
+              <div class="dash-subtitle">Filter your data and download as Excel</div>
+            </div>
+          </div>
+          <div class="report-filters">
+            <div class="filter-group"><label>Type</label><select id="rptType"><option value="all">All</option><option value="po">Purchase Orders</option><option value="reimbursement">Reimbursements</option></select></div>
+            <div class="filter-group"><label>Status</label><select id="rptStatus"><option value="all">All</option><option value="Pending">Pending</option><option value="Approved">Approved</option><option value="Denied">Denied</option></select></div>
+            <div class="filter-group"><label>From Date</label><input type="date" id="rptFrom"></div>
+            <div class="filter-group"><label>To Date</label><input type="date" id="rptTo"></div>
+            <div class="filter-group"><label>Employee</label><input type="text" id="rptEmployee" placeholder="Any" style="width:130px"></div>
+            <div class="filter-group"><label>Vendor</label><input type="text" id="rptVendor" placeholder="Any" style="width:130px"></div>
+            <div class="filter-group"><label>Category</label><select id="rptCategory"><option value="all">All</option><option>Travel</option><option>Meals & Entertainment</option><option>Office Supplies</option><option>Software / Subscriptions</option><option>Equipment</option><option>Other</option></select></div>
+            <div class="filter-group" style="justify-content:flex-end"><label>&nbsp;</label><button class="btn-icon" onclick="applyReportFilters()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z"/></svg> Apply</button></div>
+            <div class="filter-group" style="justify-content:flex-end"><label>&nbsp;</label><button class="btn-icon" onclick="downloadReport()" style="border-color:var(--ok);color:var(--ok-dark);background:var(--ok-light)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download Excel</button></div>
+          </div>
+          <div class="table-container"><table id="rptTable"></table></div>
+          <div id="rptEmpty"></div>
+          <div style="padding:16px 28px;text-align:right;color:var(--muted);font-size:13px;font-weight:600" id="rptCount"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══ MODAL ═══ -->
+<div id="modalBackdrop" class="modal-backdrop" onclick="if(event.target===this)closeModal()">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <p class="modal-title" id="modalTitle">Details</p>
+      <button class="modal-close" type="button" onclick="closeModal()">✕ Close</button>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+    <div class="modal-images" id="modalImages"></div>
+    <div class="modal-footer" id="modalFooter"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════
+// SIMPLE HASH (not cryptographic — fine
+// for localStorage demo; NOT for prod)
+// ═══════════════════════════════════════
+function simpleHash(str) {
+  var hash = 0;
+  for (var i = 0; i < str.length; i++) {
+    var ch = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + ch;
+    hash |= 0;
+  }
+  return 'h_' + Math.abs(hash).toString(36);
+}
+
+// ═══════════════════════════════════════
+// DATA STORE
+// ═══════════════════════════════════════
+function getStore() {
+  try { return JSON.parse(localStorage.getItem('apollo_data')) || { users:[], pos:[], reimbursements:[] }; }
+  catch(e) { return { users:[], pos:[], reimbursements:[] }; }
+}
+function setStore(d) { localStorage.setItem('apollo_data', JSON.stringify(d)); }
+function getSession() { return localStorage.getItem('apollo_session') || null; }
+function setSession(email) { localStorage.setItem('apollo_session', email); }
+function clearSession() { localStorage.removeItem('apollo_session'); }
+
+function getCurrentUser() {
+  var email = getSession();
+  if (!email) return null;
+  var store = getStore();
+  return store.users.find(function(u) { return u.email === email; }) || null;
+}
+
+function nextPONumber() {
+  var store = getStore();
+  var nums = store.pos.map(function(p) { return parseInt(p.poNumber.split('-')[1], 10) || 0; });
+  var next = nums.length ? Math.max.apply(null, nums) + 1 : 1;
+  return '26-' + ('0000' + next).slice(-4);
+}
+function nextReimbID() {
+  var store = getStore();
+  var next = store.reimbursements.length + 1;
+  return 'RB-' + ('0000' + next).slice(-4);
+}
+
+// ═══════════════════════════════════════
+// AUTH UI
+// ═══════════════════════════════════════
+function showAuth(view) {
+  document.getElementById('auth-login').style.display = view==='login'?'flex':'none';
+  document.getElementById('auth-register').style.display = view==='register'?'flex':'none';
+  document.getElementById('auth-forgot').style.display = view==='forgot'?'flex':'none';
+  // reset forgot steps
+  if (view==='forgot') {
+    document.getElementById('forgot-step1').style.display = 'block';
+    document.getElementById('forgot-step2').style.display = 'none';
+    document.getElementById('forgot-error').style.display = 'none';
+    document.getElementById('forgot-success').style.display = 'none';
+  }
+  // clear errors
+  document.querySelectorAll('.auth-error,.auth-success').forEach(function(el){el.style.display='none';});
+}
+
+function showError(id, msg) {
+  var el = document.getElementById(id);
+  el.textContent = msg; el.style.display = 'block';
+}
+
+function togglePw(inputId, btn) {
+  var inp = document.getElementById(inputId);
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+  else { inp.type = 'password'; btn.textContent = '👁'; }
+}
+
+// ── REGISTER ──
+function doRegister() {
+  var first = document.getElementById('reg-first').value.trim();
+  var last = document.getElementById('reg-last').value.trim();
+  var email = document.getElementById('reg-email').value.trim().toLowerCase();
+  var pw = document.getElementById('reg-pw').value;
+  var pw2 = document.getElementById('reg-pw2').value;
+  var sq = document.getElementById('reg-sq').value;
+  var sa = document.getElementById('reg-sa').value.trim();
+
+  if (!first || !last) { showError('reg-error','Please enter your first and last name.'); return; }
+  if (!email || !email.includes('@')) { showError('reg-error','Please enter a valid email.'); return; }
+  if (pw.length < 6) { showError('reg-error','Password must be at least 6 characters.'); return; }
+  if (pw !== pw2) { showError('reg-error','Passwords do not match.'); return; }
+  if (!sq) { showError('reg-error','Please select a security question.'); return; }
+  if (!sa) { showError('reg-error','Please enter a security answer.'); return; }
+
+  var store = getStore();
+  if (store.users.find(function(u){return u.email===email;})) {
+    showError('reg-error','An account with this email already exists.');
+    return;
+  }
+
+  store.users.push({
+    firstName: first,
+    lastName: last,
+    email: email,
+    password: simpleHash(pw),
+    securityQuestion: sq,
+    securityAnswer: simpleHash(sa.toLowerCase()),
+    createdAt: new Date().toISOString()
+  });
+  setStore(store);
+
+  // auto login
+  setSession(email);
+  enterApp();
+  showToast('✅ Account created! Welcome, ' + first + '!');
+}
+
+// ── LOGIN ──
+function doLogin() {
+  var email = document.getElementById('login-email').value.trim().toLowerCase();
+  var pw = document.getElementById('login-pw').value;
+
+  if (!email || !pw) { showError('login-error','Please enter your email and password.'); return; }
+
+  var store = getStore();
+  var user = store.users.find(function(u){return u.email===email;});
+  if (!user || user.password !== simpleHash(pw)) {
+    showError('login-error','Invalid email or password.');
+    return;
+  }
+
+  setSession(email);
+  enterApp();
+  showToast('✅ Welcome back, ' + user.firstName + '!');
+}
+
+// ── FORGOT PASSWORD ──
+var forgotUserEmail = '';
+function forgotStep1() {
+  var email = document.getElementById('forgot-email').value.trim().toLowerCase();
+  if (!email) { showError('forgot-error','Please enter your email.'); return; }
+  var store = getStore();
+  var user = store.users.find(function(u){return u.email===email;});
+  if (!user) { showError('forgot-error','No account found with this email.'); return; }
+
+  forgotUserEmail = email;
+  document.getElementById('forgot-question').value = user.securityQuestion;
+  document.getElementById('forgot-step1').style.display = 'none';
+  document.getElementById('forgot-step2').style.display = 'block';
+  document.getElementById('forgot-error').style.display = 'none';
+}
+
+function forgotStep2() {
+  var answer = document.getElementById('forgot-answer').value.trim();
+  var newPw = document.getElementById('forgot-newpw').value;
+
+  if (!answer) { showError('forgot-error','Please enter your security answer.'); return; }
+  if (newPw.length < 6) { showError('forgot-error','New password must be at least 6 characters.'); return; }
+
+  var store = getStore();
+  var user = store.users.find(function(u){return u.email===forgotUserEmail;});
+  if (!user || user.securityAnswer !== simpleHash(answer.toLowerCase())) {
+    showError('forgot-error','Incorrect security answer.');
+    return;
+  }
+
+  user.password = simpleHash(newPw);
+  setStore(store);
+
+  document.getElementById('forgot-error').style.display = 'none';
+  var suc = document.getElementById('forgot-success');
+  suc.textContent = '✅ Password reset successfully! You can now sign in.';
+  suc.style.display = 'block';
+  document.getElementById('forgot-step2').style.display = 'none';
+
+  setTimeout(function(){ showAuth('login'); }, 2000);
+}
+
+// ── LOGOUT ──
+function doLogout() {
+  clearSession();
+  document.getElementById('app-area').style.display = 'none';
+  document.getElementById('auth-area').style.display = 'block';
+  showAuth('login');
+  // clear form fields
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-pw').value = '';
+}
+
+// ── ENTER APP ──
+function enterApp() {
+  document.getElementById('auth-area').style.display = 'none';
+  var app = document.getElementById('app-area');
+  app.style.display = 'flex';
+
+  var user = getCurrentUser();
+  if (user) {
+    var fullName = user.firstName + ' ' + user.lastName;
+    document.getElementById('userBadge').textContent = fullName;
+    document.getElementById('po-employee').value = fullName;
+    document.getElementById('po-email').value = user.email;
+    document.getElementById('rb-name').value = fullName;
+    document.getElementById('rb-email').value = user.email;
+  }
+  populateApproverDropdown();
+  // reset to PO tab
+  document.querySelectorAll('.nav-pill').forEach(function(b,i){b.classList.toggle('active',i===0);});
+  document.querySelectorAll('.screen').forEach(function(s,i){s.classList.toggle('active',i===0);});
+}
+
+function populateApproverDropdown() {
+  var store = getStore();
+  var currentEmail = getSession();
+  var sel = document.getElementById('po-approver');
+  // keep first option
+  sel.innerHTML = '<option value="" disabled selected>Select an approver</option>';
+  store.users.forEach(function(u) {
+    if (u.email === currentEmail) return; // can't approve your own PO
+    var opt = document.createElement('option');
+    opt.value = u.email;
+    opt.textContent = u.firstName + ' ' + u.lastName + ' (' + u.email + ')';
+    sel.appendChild(opt);
+  });
+}
+
+// ═══════════════════════════════════════
+// INIT — check session on load
+// ═══════════════════════════════════════
+(function() {
+  var user = getCurrentUser();
+  if (user) { enterApp(); }
+  else { document.getElementById('auth-area').style.display = 'block'; }
+})();
+
+// ═══════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════
+document.querySelectorAll('.nav-pill').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    var target = this.dataset.screen;
+    document.querySelectorAll('.nav-pill').forEach(function(b){b.classList.remove('active');});
+    document.querySelectorAll('.screen').forEach(function(s){s.classList.remove('active');});
+    this.classList.add('active');
+    document.getElementById('screen-'+target).classList.add('active');
+    if (target==='dashboard') renderDashboard();
+    if (target==='reports') applyReportFilters();
+    if (target==='po') populateApproverDropdown();
+  });
+});
+
+// ═══════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════
+function showToast(msg, type) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast '+(type||'success');
+  t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show');}, 3500);
+}
+
+// ═══════════════════════════════════════
+// PO SUBMISSION
+// ═══════════════════════════════════════
+function submitPO() {
+  var form = document.getElementById('poForm');
+  var fd = new FormData(form);
+  var data = {};
+  fd.forEach(function(v,k){data[k]=v;});
+
+  if (!data.vendor || !data.totalPrice || !data.approver) {
+    showToast('Please fill in all required fields.','error'); return;
+  }
+
+  var store = getStore();
+  var poNumber = nextPONumber();
+  var approverUser = store.users.find(function(u){return u.email===data.approver;});
+  var approverName = approverUser ? approverUser.firstName+' '+approverUser.lastName : data.approver;
+
+  store.pos.push({
+    poNumber: poNumber,
+    date: new Date().toISOString(),
+    employee: data.employee,
+    vendor: data.vendor,
+    glcode: data.glcode || '',
+    description: data.description || '',
+    totalPrice: parseFloat(data.totalPrice).toFixed(2),
+    approverEmail: data.approver,
+    approverName: approverName,
+    requestorEmail: data.requestorEmail || '',
+    status: 'Pending'
+  });
+  setStore(store);
+
+  // reset only editable fields
+  form.querySelector('[name=vendor]').value = '';
+  form.querySelector('[name=glcode]').value = '';
+  form.querySelector('[name=description]').value = '';
+  form.querySelector('[name=totalPrice]').value = '';
+  document.getElementById('po-approver').selectedIndex = 0;
+
+  var conf = document.getElementById('po-confirmation');
+  conf.innerHTML = '✅ PO <span class="mono">'+poNumber+'</span> has been submitted successfully.';
+  conf.style.display = 'block';
+  setTimeout(function(){conf.style.display='none';},5000);
+  showToast('✅ PO '+poNumber+' submitted!');
+}
+
+// ═══════════════════════════════════════
+// FILE UPLOAD
+// ═══════════════════════════════════════
+var uploadedImages = [];
+var uploadZone = document.getElementById('uploadZone');
+var fileInput = document.getElementById('fileInput');
+var previewGrid = document.getElementById('previewGrid');
+
+uploadZone.addEventListener('click', function(){fileInput.click();});
+uploadZone.addEventListener('dragover', function(e){e.preventDefault();uploadZone.classList.add('dragover');});
+uploadZone.addEventListener('dragleave', function(){uploadZone.classList.remove('dragover');});
+uploadZone.addEventListener('drop', function(e){e.preventDefault();uploadZone.classList.remove('dragover');handleFiles(e.dataTransfer.files);});
+fileInput.addEventListener('change', function(){handleFiles(fileInput.files);fileInput.value='';});
+
+function handleFiles(files) {
+  Array.from(files).forEach(function(file) {
+    if (!file.type.startsWith('image/')) return;
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      uploadedImages.push({name:file.name, data:e.target.result});
+      renderPreviews();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+function renderPreviews() {
+  previewGrid.innerHTML = uploadedImages.map(function(img,i){
+    return '<div class="preview-card"><img src="'+img.data+'" alt="'+esc(img.name)+'"><button class="preview-remove" onclick="removeImage('+i+')">×</button></div>';
+  }).join('');
+}
+function removeImage(i) { uploadedImages.splice(i,1); renderPreviews(); }
+
+// ═══════════════════════════════════════
+// REIMBURSEMENT
+// ═══════════════════════════════════════
+function submitReimbursement() {
+  var form = document.getElementById('reimbForm');
+  var fd = new FormData(form);
+  var data = {};
+  fd.forEach(function(v,k){data[k]=v;});
+
+  if (!data.rAmount || !data.rDate) { showToast('Please fill in all required fields.','error'); return; }
+  if (uploadedImages.length===0) { showToast('Please upload at least one receipt image.','error'); return; }
+
+  var store = getStore();
+  var id = nextReimbID();
+  store.reimbursements.push({
+    id:id, date:data.rDate, submittedAt:new Date().toISOString(),
+    name:data.rName, email:data.rEmail||'',
+    amount:parseFloat(data.rAmount).toFixed(2),
+    category:data.rCategory||'', description:data.rDescription||'',
+    receipts:uploadedImages.map(function(img){return img.data;}),
+    status:'Pending'
+  });
+  setStore(store);
+
+  form.querySelector('[name=rDate]').value = '';
+  form.querySelector('[name=rAmount]').value = '';
+  form.querySelector('[name=rCategory]').selectedIndex = 0;
+  form.querySelector('[name=rDescription]').value = '';
+  uploadedImages = [];
+  renderPreviews();
+
+  var conf = document.getElementById('reimb-confirmation');
+  conf.innerHTML = '✅ Reimbursement <span class="mono">'+id+'</span> submitted successfully.';
+  conf.style.display = 'block';
+  setTimeout(function(){conf.style.display='none';},5000);
+  showToast('✅ Reimbursement '+id+' submitted!');
+}
+
+// ═══════════════════════════════════════
+// DASHBOARD
+// ═══════════════════════════════════════
+function renderDashboard() {
+  var store = getStore();
+  var q = (document.getElementById('dashSearch').value||'').toLowerCase();
+  var typeF = document.getElementById('dashFilter').value;
+  var statusF = document.getElementById('dashStatus').value;
+  var rows = [];
+
+  if (typeF==='all'||typeF==='po') {
+    store.pos.forEach(function(p){
+      rows.push({type:'po',id:p.poNumber,date:p.date,name:p.employee,vendor:p.vendor,amount:p.totalPrice,desc:p.description,status:p.status,approver:p.approverName||p.approverEmail,raw:p});
+    });
+  }
+  if (typeF==='all'||typeF==='reimbursement') {
+    store.reimbursements.forEach(function(r){
+      rows.push({type:'reimbursement',id:r.id,date:r.submittedAt||r.date,name:r.name,vendor:r.category,amount:r.amount,desc:r.description,status:r.status,approver:'',raw:r});
+    });
+  }
+
+  if (statusF!=='all') rows = rows.filter(function(r){return r.status===statusF;});
+  if (q) rows = rows.filter(function(r){return [r.id,r.name,r.vendor,r.desc,r.status,r.amount,r.approver].join(' ').toLowerCase().indexOf(q)>-1;});
+  rows.sort(function(a,b){return new Date(b.date)-new Date(a.date);});
+
+  var table = document.getElementById('dashTable');
+  var empty = document.getElementById('dashEmpty');
+
+  if (rows.length===0) {
+    table.innerHTML = '';
+    empty.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div>No records found.</div>';
+    return;
+  }
+  empty.innerHTML = '';
+
+  var html = '<thead><tr><th>ID</th><th>Date</th><th>Type</th><th>Name</th><th>Vendor / Category</th><th style="text-align:right">Amount</th><th>Status</th><th style="text-align:right">Actions</th></tr></thead><tbody>';
+  rows.forEach(function(r){
+    var bc = r.status==='Approved'?'approved':r.status==='Denied'?'denied':'pending';
+    var tb = r.type==='po'?'<span class="badge po-type">PO</span>':'<span class="badge reimb-type">Reimb</span>';
+    html += '<tr>';
+    html += '<td class="mono">'+esc(r.id)+'</td>';
+    html += '<td><span class="cell-secondary">'+fmtDate(r.date)+'</span></td>';
+    html += '<td>'+tb+'</td>';
+    html += '<td>'+esc(r.name)+'</td>';
+    html += '<td>'+esc(r.vendor)+'</td>';
+    html += '<td style="text-align:right;font-weight:800">'+fmtMoney(r.amount)+'</td>';
+    html += '<td><span class="badge '+bc+'">'+esc(r.status)+'</span></td>';
+    html += '<td style="text-align:right"><div class="row-actions">';
+    html += '<button class="btn-sm btn-view" onclick="openDetail(\''+r.type+'\',\''+esc(r.id)+'\')">View</button>';
+    if (r.status==='Pending') {
+      html += '<button class="btn-sm btn-ok" onclick="updateStatus(\''+r.type+'\',\''+esc(r.id)+'\',\'Approved\')">Approve</button>';
+      html += '<button class="btn-sm btn-no" onclick="updateStatus(\''+r.type+'\',\''+esc(r.id)+'\',\'Denied\')">Deny</button>';
+    }
+    html += '</div></td></tr>';
+  });
+  html += '</tbody>';
+  table.innerHTML = html;
+}
+
+function updateStatus(type, id, newStatus) {
+  var store = getStore();
+  var arr = type==='po'?store.pos:store.reimbursements;
+  var key = type==='po'?'poNumber':'id';
+  var item = arr.find(function(x){return x[key]===id;});
+  if (item) {
+    item.status = newStatus;
+    setStore(store);
+    renderDashboard();
+    showToast('✅ '+id+' marked as '+newStatus);
+  }
+}
+
+function openDetail(type, id) {
+  var store = getStore();
+  var item;
+  if (type==='po') item = store.pos.find(function(p){return p.poNumber===id;});
+  else item = store.reimbursements.find(function(r){return r.id===id;});
+  if (!item) return;
+
+  document.getElementById('modalTitle').textContent = (type==='po'?'PO Details — ':'Reimbursement — ')+id;
+
+  var fields = [];
+  if (type==='po') {
+    fields = [['PO #',item.poNumber],['Date',fmtDate(item.date)],['Employee',item.employee],['Vendor',item.vendor],['Account #',item.glcode],['Description',item.description],['Amount',fmtMoney(item.totalPrice)],['Approver',item.approverName||item.approverEmail],['Requestor',item.requestorEmail],['Status',item.status]];
+  } else {
+    fields = [['ID',item.id],['Expense Date',item.date],['Name',item.name],['Email',item.email],['Amount',fmtMoney(item.amount)],['Category',item.category],['Description',item.description],['Status',item.status]];
+  }
+
+  document.getElementById('modalBody').innerHTML = fields.map(function(f){
+    return '<div class="field"><div class="k">'+f[0]+'</div><div class="v">'+esc(f[1]||'—')+'</div></div>';
+  }).join('');
+
+  var imgEl = document.getElementById('modalImages');
+  if (type==='reimbursement' && item.receipts && item.receipts.length>0) {
+    imgEl.innerHTML = '<div class="modal-images-label">Receipts</div><div class="modal-images-grid">'+
+      item.receipts.map(function(src){return '<img src="'+src+'" onclick="window.open(this.src)">';}).join('')+'</div>';
+  } else { imgEl.innerHTML = ''; }
+
+  var footerEl = document.getElementById('modalFooter');
+  if (item.status==='Pending') {
+    footerEl.innerHTML =
+      '<button class="btn-sm btn-ok" onclick="updateStatus(\''+type+'\',\''+esc(id)+'\',\'Approved\');closeModal()">✅ Approve</button>'+
+      '<button class="btn-sm btn-no" onclick="updateStatus(\''+type+'\',\''+esc(id)+'\',\'Denied\');closeModal()">❌ Deny</button>';
+  } else { footerEl.innerHTML = ''; }
+
+  document.getElementById('modalBackdrop').style.display = 'flex';
+}
+
+function closeModal() { document.getElementById('modalBackdrop').style.display='none'; }
+
+// ═══════════════════════════════════════
+// REPORTS
+// ═══════════════════════════════════════
+var reportData = [];
+
+function applyReportFilters() {
+  var store = getStore();
+  var typeF = document.getElementById('rptType').value;
+  var statusF = document.getElementById('rptStatus').value;
+  var fromF = document.getElementById('rptFrom').value;
+  var toF = document.getElementById('rptTo').value;
+  var empF = document.getElementById('rptEmployee').value.toLowerCase();
+  var vendF = document.getElementById('rptVendor').value.toLowerCase();
+  var catF = document.getElementById('rptCategory').value;
+
+  var rows = [];
+  if (typeF==='all'||typeF==='po') {
+    store.pos.forEach(function(p){
+      rows.push({Type:'Purchase Order',ID:p.poNumber,Date:p.date,Name:p.employee,'Vendor/Category':p.vendor,'Account #':p.glcode,Description:p.description,Amount:p.totalPrice,Approver:p.approverName||p.approverEmail,Requestor:p.requestorEmail,Status:p.status});
+    });
+  }
+  if (typeF==='all'||typeF==='reimbursement') {
+    store.reimbursements.forEach(function(r){
+      rows.push({Type:'Reimbursement',ID:r.id,Date:r.date||r.submittedAt,Name:r.name,'Vendor/Category':r.category,'Account #':'',Description:r.description,Amount:r.amount,Approver:'',Requestor:r.email,Status:r.status});
+    });
+  }
+
+  if (statusF!=='all') rows = rows.filter(function(r){return r.Status===statusF;});
+  if (fromF) rows = rows.filter(function(r){return new Date(r.Date)>=new Date(fromF);});
+  if (toF) rows = rows.filter(function(r){return new Date(r.Date)<=new Date(toF+'T23:59:59');});
+  if (empF) rows = rows.filter(function(r){return r.Name.toLowerCase().indexOf(empF)>-1;});
+  if (vendF) rows = rows.filter(function(r){return r['Vendor/Category'].toLowerCase().indexOf(vendF)>-1;});
+  if (catF!=='all') rows = rows.filter(function(r){return r['Vendor/Category']===catF;});
+  rows.sort(function(a,b){return new Date(b.Date)-new Date(a.Date);});
+
+  reportData = rows;
+  renderReportTable();
+}
+
+function renderReportTable() {
+  var table = document.getElementById('rptTable');
+  var empty = document.getElementById('rptEmpty');
+  var count = document.getElementById('rptCount');
+
+  if (reportData.length===0) {
+    table.innerHTML = '';
+    empty.innerHTML = '<div class="empty-state"><div class="empty-icon">📊</div>No records match your filters.</div>';
+    count.textContent = '';
+    return;
+  }
+  empty.innerHTML = '';
+
+  var cols = ['Type','ID','Date','Name','Vendor/Category','Amount','Status'];
+  var html = '<thead><tr>'+cols.map(function(c){return '<th>'+c+'</th>';}).join('')+'</tr></thead><tbody>';
+  reportData.forEach(function(r){
+    var bc = r.Status==='Approved'?'approved':r.Status==='Denied'?'denied':'pending';
+    html += '<tr>';
+    html += '<td>'+(r.Type==='Purchase Order'?'<span class="badge po-type">PO</span>':'<span class="badge reimb-type">Reimb</span>')+'</td>';
+    html += '<td class="mono">'+esc(r.ID)+'</td>';
+    html += '<td><span class="cell-secondary">'+fmtDate(r.Date)+'</span></td>';
+    html += '<td>'+esc(r.Name)+'</td>';
+    html += '<td>'+esc(r['Vendor/Category'])+'</td>';
+    html += '<td style="text-align:right;font-weight:800">'+fmtMoney(r.Amount)+'</td>';
+    html += '<td><span class="badge '+bc+'">'+esc(r.Status)+'</span></td>';
+    html += '</tr>';
+  });
+  html += '</tbody>';
+  table.innerHTML = html;
+
+  var totalAmt = reportData.reduce(function(s,r){return s+(parseFloat(r.Amount)||0);},0);
+  count.textContent = reportData.length+' record'+(reportData.length!==1?'s':'')+' — Total: '+fmtMoney(totalAmt);
+}
+
+function downloadReport() {
+  if (reportData.length===0) { showToast('No data to export. Apply filters first.','error'); return; }
+  var exportRows = reportData.map(function(r){
+    return { Type:r.Type, ID:r.ID, Date:r.Date?new Date(r.Date).toLocaleDateString():'', Name:r.Name, 'Vendor / Category':r['Vendor/Category'], 'Account #':r['Account #'], Description:r.Description, Amount:parseFloat(r.Amount)||0, Approver:r.Approver, Requestor:r.Requestor, Status:r.Status };
+  });
+  var ws = XLSX.utils.json_to_sheet(exportRows);
+  var wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Apollo Report');
+  ws['!cols'] = [{wch:16},{wch:12},{wch:12},{wch:20},{wch:22},{wch:14},{wch:36},{wch:12},{wch:26},{wch:26},{wch:12}];
+  XLSX.writeFile(wb, 'Apollo_Report_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  showToast('✅ Excel report downloaded!');
+}
+
+// ═══════════════════════════════════════
+// UTILITIES
+// ═══════════════════════════════════════
+function esc(v){if(v==null)return'';return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtDate(v){var d=new Date(v);if(isNaN(d.getTime()))return v||'';return d.toLocaleString([],{year:'2-digit',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'});}
+function fmtMoney(v){var n=Number(v);if(isNaN(n))return v||'';return n.toLocaleString(undefined,{style:'currency',currency:'USD'});}
+
+// Enter key support for login/register
+document.getElementById('login-pw').addEventListener('keydown', function(e){if(e.key==='Enter')doLogin();});
+document.getElementById('login-email').addEventListener('keydown', function(e){if(e.key==='Enter')doLogin();});
+document.getElementById('reg-sa').addEventListener('keydown', function(e){if(e.key==='Enter')doRegister();});
+</script>
+</body>
+</html>
